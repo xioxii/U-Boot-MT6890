@@ -1,0 +1,16 @@
+--- a/v1.6/plat/mediatek/common/mpu_ctrl/mpu_svc_entry.c
++++ b/v1.6/plat/mediatek/common/mpu_ctrl/mpu_svc_entry.c
+@@ -59,8 +59,11 @@
+ 	return true;
+ }
+ 
+-static inline bool is_valid_size(uint32_t size)
+-{
++static inline bool is_valid_size(uint64_t size)
++{
++	/* Preserve the existing 32-bit size ABI without truncation. */
++	if (size > UINT32_MAX)
++		return false;
+ 	if (size == 0)
+ 		return false;
+ 	if (size < SIZE_64K)

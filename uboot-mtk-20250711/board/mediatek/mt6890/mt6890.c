@@ -209,7 +209,8 @@ static int mt6890_find_fdt(const void *dtb_region, u32 dtb_region_size,
 		dt_size = get_unaligned_be32(region + entries_offset);
 		dt_offset = get_unaligned_be32(region + entries_offset + 4);
 
-		if (!dt_size || dt_size > MT6890_DTB_MAX_SIZE ||
+		if (!dt_size || dt_size < sizeof(struct fdt_header) ||
+		    dt_size > MT6890_DTB_MAX_SIZE ||
 		    dt_offset < header_size ||
 		    (u64)dt_offset + dt_size > total_size ||
 		    (u64)dt_offset + dt_size > dtb_region_size) {
@@ -232,6 +233,11 @@ static int mt6890_find_fdt(const void *dtb_region, u32 dtb_region_size,
 
 		*fdt_out = region + dt_offset;
 		return 0;
+	}
+
+	if (dtb_region_size < sizeof(struct fdt_header)) {
+		printf("mtkboot: DTB region too small for FDT header\n");
+		return -EINVAL;
 	}
 
 	ret = fdt_check_header(region);

@@ -1,0 +1,26 @@
+--- a/v1.6/plat/mediatek/common/mpu_ctrl/mpu_dispatcher.c
++++ b/v1.6/plat/mediatek/common/mpu_ctrl/mpu_dispatcher.c
+@@ -46,9 +46,9 @@
+ static struct mpu_control mpu_ctrl_tbl[MPU_UNIQUE_ID_MAX];
+ static spinlock_t mpu_ctrl_lock;
+ 
+-#define ALIGN_MASK_EMIMPU ((0x1ULL < EMI_MPU_ALIGN_BITS) - 1)
++#define ALIGN_MASK_EMIMPU ((0x1ULL << EMI_MPU_ALIGN_BITS) - 1)
+ #if defined(MTK_DEVMPU_SUPPORT)
+-#define ALIGN_MASK_DEVMPU ((0x1ULL < DEVMPU_ALIGN_BITS) - 1)
++#define ALIGN_MASK_DEVMPU ((0x1ULL << DEVMPU_ALIGN_BITS) - 1)
+ #endif
+ 
+ /**
+@@ -108,9 +108,10 @@
+ 					uint64_t sz)
+ {
+ 	int i;
+-	struct mpu_control *mpu = &mpu_ctrl_tbl[0];
++	struct mpu_control *mpu;
+ 
+ 	for (i = 0; i < MPU_UNIQUE_ID_MAX; ++i) {
++		mpu = &mpu_ctrl_tbl[i];
+ 		if (!mpu->is_set)
+ 			continue;
+ 		if (is_rewritable && (req_uid == mpu->perm_ent->unique_id))

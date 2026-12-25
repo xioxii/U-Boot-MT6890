@@ -7,6 +7,13 @@ Supports GitHub Actions for automatic builds, and can generate both normal and o
 > [!CAUTION]
 > **Warning: Flashing custom bootloaders can brick your device. Proceed with caution and at your own risk.**
 
+> [!NOTE]
+> **MT6890 port (Telstra 5G Modem 2 / `evb6890v1_64_cpe`):** this repository
+> also contains an AArch32 U-Boot port and a standalone offline ATF candidate
+> for MediaTek MT6890. See [document/mt6890.md](./document/mt6890.md) for the
+> verified hardware facts, build and validation commands, signing boundary and
+> no-flash policy. The existing MT798x workflows are unchanged.
+
 ## About bl-mt798x
 
 > [!NOTE]

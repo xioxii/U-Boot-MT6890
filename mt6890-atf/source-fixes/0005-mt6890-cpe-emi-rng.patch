@@ -1,0 +1,272 @@
+--- a/v1.6/plat/mediatek/common/drivers/emi/mpu_v1.c
++++ b/v1.6/plat/mediatek/common/drivers/emi/mpu_v1.c
+@@ -1,4 +1,8 @@
++#if !defined(MT6890_R41_ISOLATED_COMPILE) || defined(MTK_DEVMPU_SUPPORT)
++#error "R41 OFFLINE CANDIDATE ONLY - not production-qualified"
++#endif
+ #include <arch_helpers.h>
++#include <debug.h>
+ #include <bl_common.h>
+ #include <mmio.h>
+ #include <mtk_sip_svc.h>
+@@ -6,6 +10,23 @@
+ #include <mpu_ctrl/mpu_api.h>
+ 
+ #include "mpu_v1.h"
++#ifdef DISABLE_EMI_MPU
++#error "R52 requires active EMI MPU protection"
++#endif
++
++/* CPE test only: reviewed two-channel topology, not a generic SoC rule. */
++static int cpe_emi_topology_ok(void)
++{
++	unsigned int cona = mmio_read_32(0x10219000U);
++	unsigned int channels = 1U << ((cona >> 8) & 3U);
++
++	if (cona != 0xF050F154U || channels != 2U) {
++		ERROR("R52_EMI_TOPOLOGY_REJECT cona=%08x channels=%u\n",
++		      cona, channels);
++		return 0;
++	}
++	return 1;
++}
+ 
+ static unsigned char region_lock_state[EMI_MPU_REGION_NUM];
+ uint64_t sip_emi_mpu_read_by_type(
+@@ -84,6 +105,9 @@
+ 	if (region >= EMI_MPU_REGION_NUM || dgroup >= EMI_MPU_DGROUP_NUM)
+ 		return MTK_SIP_E_INVALID_RANGE;
+ 
++	if (!cpe_emi_topology_ok())
++		return (uint64_t)-1;
++
+ 	/* Reject invalid ranges before changing software lock state. */
+ 	if (start < DRAM_OFFSET || end < start)
+ 		return MTK_SIP_E_INVALID_RANGE;
+@@ -107,11 +131,22 @@
+ 	mmio_write_32(EMI_MPU_EA(region), end);
+ 	mmio_write_32(EMI_MPU_APC(region, dgroup), apc);
+ 
+-#if defined(SUB_EMI_MPU_BASE)
+-	mmio_write_32(SUB_EMI_MPU_SA(region), start);
+-	mmio_write_32(SUB_EMI_MPU_EA(region), end);
+-	mmio_write_32(SUB_EMI_MPU_APC(region, dgroup), apc);
+-#endif
++/* CPE two-channel candidate: no SUB transaction after topology gate. */
++	/* Candidate: never report success for an unconfirmed write. */
++	dsb();
++	{
++		unsigned int sa = mmio_read_32(EMI_MPU_SA(region));
++		unsigned int ea = mmio_read_32(EMI_MPU_EA(region));
++		unsigned int ac = mmio_read_32(EMI_MPU_APC(region, dgroup));
++		if (sa != start || ea != end || (ac & 0x80FFFFFFU) != apc) {
++			ERROR("R49_EMI_READBACK bank=EMI region=%u group=%u sa=%08x/%08x ea=%08x/%08x apc=%08x/%08x\n",
++			      region, dgroup, sa, start, ea, end, ac, apc);
++			return (uint64_t)-1;
++		}
++	}
++/* CPE two-channel candidate: no SUB transaction after topology gate. */
++	INFO("R52_EMI_MAIN_VERIFIED region=%u group=%u sa=%08x ea=%08x apc=%08x\n",
++	     region, dgroup, start, end, apc);
+ 	return MTK_SIP_E_SUCCESS;
+ #endif
+ }
+@@ -122,6 +157,8 @@
+ 
+ 	if  (region >= EMI_MPU_REGION_NUM)
+ 		return MTK_SIP_E_INVALID_RANGE;
++	if (!cpe_emi_topology_ok())
++		return (uint64_t)-1;
+ 
+ #if ENABLE_EMI_MPU_SW_LOCK
+ 	if (region_lock_state[region] == 1)
+@@ -132,17 +169,25 @@
+ 
+ 	for (dgroup = 0; dgroup < EMI_MPU_DGROUP_NUM; dgroup++)
+ 		mmio_write_32(EMI_MPU_APC(region, dgroup), 0x0);
+-#if defined(SUB_EMI_MPU_BASE)
+-	for (dgroup = 0; dgroup < EMI_MPU_DGROUP_NUM; dgroup++)
+-		mmio_write_32(SUB_EMI_MPU_APC(region, dgroup), 0x0);
+-#endif
++/* CPE two-channel candidate: no SUB transaction after topology gate. */
+ 
+ 	mmio_write_32(EMI_MPU_SA(region), 0x0);
+ 	mmio_write_32(EMI_MPU_EA(region), 0x0);
+-#if defined(SUB_EMI_MPU_BASE)
+-	mmio_write_32(SUB_EMI_MPU_SA(region), 0x0);
+-	mmio_write_32(SUB_EMI_MPU_EA(region), 0x0);
+-#endif
++/* CPE two-channel candidate: no SUB transaction after topology gate. */
++	/* Verify the existing CLEAR writes before reporting success. */
++	dsb();
++	if (mmio_read_32(EMI_MPU_SA(region)) != 0U ||
++	    mmio_read_32(EMI_MPU_EA(region)) != 0U) {
++		ERROR("MT6890_EMI_CLEAR_READBACK_FAILED region=%u range\n", region);
++		return (uint64_t)-1;
++	}
++	for (dgroup = 0; dgroup < EMI_MPU_DGROUP_NUM; dgroup++) {
++		if (mmio_read_32(EMI_MPU_APC(region, dgroup)) & 0x80FFFFFFU) {
++			ERROR("MT6890_EMI_CLEAR_READBACK_FAILED region=%u group=%u\n",
++			      region, dgroup);
++			return (uint64_t)-1;
++		}
++	}
+ 	return MTK_SIP_E_SUCCESS;
+ }
+ 
+@@ -160,12 +205,11 @@
+ 	if (emi_mpu_access_forbidden(offset))
+ 		return MTK_SIP_E_INVALID_RANGE;
+ 
++	if (!cpe_emi_topology_ok())
++		return (uint64_t)-1;
+ 	mmio_write_32(EMI_MPU_BASE + offset, reg_value);
+ 	dsb();
+-#if defined(SUB_EMI_MPU_BASE)
+-	mmio_write_32(SUB_EMI_MPU_BASE + offset, reg_value);
+-	dsb();
+-#endif
++/* CPE two-channel candidate: no SUB transaction after topology gate. */
+ 	return MTK_SIP_E_SUCCESS;
+ }
+ 
+--- a/v1.6/plat/mediatek/mt6890/drivers/sec/rng.c
++++ b/v1.6/plat/mediatek/mt6890/drivers/sec/rng.c
+@@ -7,6 +7,8 @@
+ 
+ #define MTK_SEC_RNG_MAGIC	(0x74726e67)
+ #define MTK_HACC_RNG_SUPPORT	0
++/* Finite polling budget, not a calibrated time interval. */
++#define MTK_TRNG_POLL_LIMIT 1000000U
+ 
+ static spinlock_t rng_lock;
+ 
+@@ -58,6 +60,7 @@
+ {
+ 	uint32_t seed[4] = {0};
+ 	uint32_t value;
++	uint32_t ret = 0;
+ 
+ 	if (rand == NULL)
+ 		return MTK_SIP_E_INVALID_PARAM;
+@@ -78,18 +81,31 @@
+ 
+ 	/* get seeds from trng */
+ 	for (int i = 0; i < 4; i++) {
+-		while (0 == (mmio_read_32(TRNG_CTRL) & TRNG_CTRL_RDY))
+-			;
++		uint32_t polls = MTK_TRNG_POLL_LIMIT;
++		while (!(mmio_read_32(TRNG_CTRL) & TRNG_CTRL_RDY)) {
++			if (--polls == 0U) {
++				ret = (uint32_t)-1;
++				goto stop_trng;
++			}
++		}
+ 		seed[i] = mmio_read_32(TRNG_DATA);
+ 	}
+ 
+-	/* stop */
++stop_trng:
++	/* stop on success or failure */
+ 	value = mmio_read_32(TRNG_CTRL);
+ 	value &= ~TRNG_CTRL_START;
+ 	mmio_write_32(TRNG_CTRL, value);
+ 
+ 	/* gate */
+ 	mmio_write_32(TRNG_PDN_SET, TRNG_PDN_VALUE);
++
++	if (ret) {
++		for (int i = 0; i < 4; i++)
++			rand[i] = 0;
++		ERROR("MT6890_TRNG_POLL_EXHAUSTED\n");
++		return ret;
++	}
+ 
+ #if MTK_HACC_RNG_SUPPORT
+ 	/* get random number from prng */
+@@ -113,8 +129,8 @@
+ 	ret = plat_trng_prng(rand);
+ 	spin_unlock(&rng_lock);
+ 
+-	for (int i = 0; i < num; i++)
+-		val[i] = rand[i];
++	for (uint32_t i = 0; i < num; i++)
++		val[i] = ret ? 0U : rand[i];
+ 
+ 	return ret;
+ }
+--- a/v1.6/plat/mediatek/mt6890/include/plat_mpu_perms.h
++++ b/v1.6/plat/mediatek/mt6890/include/plat_mpu_perms.h
+@@ -62,6 +62,10 @@
+ };
+ 
+ /* Region does not have to be in order. */
++
++#if !defined(MT6890_R41_ISOLATED_COMPILE) || defined(MTK_DEVMPU_SUPPORT)
++#error "R41 OFFLINE CANDIDATE ONLY - not production-qualified"
++#endif
+ struct mpu_perm_entry mpu_permission_table[] = {
+ 	{
+ 		.region_type = MPU_REGION_TYPE_EMIMPU,
+@@ -79,7 +83,7 @@
+ 		}, },
+ 		.allowed_origins = MPU_REQ_ORIGIN_ATF,
+ 		.flags = MPU_FLAGS_LOCK_AFTER_SET,
+-		.active = false,
++		.active = true,
+ 		.name = "SECURE_OS",
+ 	},
+ 	{
+--- a/v1.6/plat/mediatek/mt6890/include/plat_mpu_zone.h
++++ b/v1.6/plat/mediatek/mt6890/include/plat_mpu_zone.h
+@@ -114,6 +114,10 @@
+ };
+ 
+ /* Zone does not have to be in order. */
++
++#if !defined(MT6890_R41_ISOLATED_COMPILE) || defined(MTK_DEVMPU_SUPPORT)
++#error "R41 OFFLINE CANDIDATE ONLY - not production-qualified"
++#endif
+ struct mpu_origin_zone_entry mpu_origin_zone_atf_mappings[] = {
+ 	{
+ 		.zone_id = MPU_REQ_ORIGIN_ATF_ZONE_AMMS_STATIC,
+@@ -134,9 +138,15 @@
+ 		.name = "ATF_DEVMPU",
+ 	},
+ 	{
++		.zone_id = MPU_REQ_ORIGIN_ATF_ZONE_ATF_EMIMPU,
++		.unique_id = MPU_UNIQUE_ID_0,
++		.active = true,
++		.name = "ATF_EMIMPU",
++	},
++	{
+ 		.zone_id = MPU_REQ_ORIGIN_ATF_ZONE_TEE,
+ 		.unique_id = MPU_UNIQUE_ID_0,
+-		.active = true,
++		.active = false,
+ 		.name = "TEE",
+ 	},
+ 	{
+--- a/v1.6/plat/mediatek/mt6890/plat_sip_svc.c
++++ b/v1.6/plat/mediatek/mt6890/plat_sip_svc.c
+@@ -458,7 +458,10 @@
+ 		break;
+ 	case MTK_SIP_KERNEL_GET_RND_AARCH32:
+ 	case MTK_SIP_KERNEL_GET_RND_AARCH64:
+-		plat_get_rnd_4(x1, &rnd_val0, &rnd_val1, &rnd_val2, &rnd_val3);
++		rc = plat_get_rnd_4(x1, &rnd_val0, &rnd_val1, &rnd_val2, &rnd_val3);
++		/* Preserve four-word ABI. All-zero block means failure, not entropy. */
++		if (rc)
++			rnd_val0 = rnd_val1 = rnd_val2 = rnd_val3 = 0;
+ 		SMC_RET4(handle, rnd_val0, rnd_val1, rnd_val2, rnd_val3);
+ 		break;
+ #ifdef MTK_MSDC_HW_FDE
+--- a/v1.6/plat/mediatek/mt6890/platform.mk
++++ b/v1.6/plat/mediatek/mt6890/platform.mk
+@@ -313,3 +313,6 @@
+ 							${BL31_MT_LPM_PLAT_SOURCE}
+ PLAT_INCLUDES += ${BL31_MT_LPM_COMMON_CFLAGS} \
+ 							${BL31_MT_LPM_PLAT_CFLAGS}
++
++# R41 explicit development build only
++$(eval $(call add_define,MT6890_R41_ISOLATED_COMPILE))

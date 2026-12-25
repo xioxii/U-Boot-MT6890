@@ -1,0 +1,42 @@
+--- a/v1.6/plat/mediatek/common/mpu_ctrl/mpu_mblock.c
++++ b/v1.6/plat/mediatek/common/mpu_ctrl/mpu_mblock.c
+@@ -81,11 +81,27 @@
+ 		return;
+ 	}
+ 
++	if (mblock_info->reserved_num > MPU_MBLOCK_RESERVED_NUM_MAX) {
++		ERROR("invalid reserved memory count %u\n",
++			mblock_info->reserved_num);
++		return;
++	}
++
+ 	for (i = 0; i < mblock_info->reserved_num; ++i) {
+ 
+ 		/* prevent alignment fault */
+ 		memcpy(&reserved_mem, &mblock_info->reserved_mem[i],
+ 				sizeof(reserved_mem));
++
++		size_t n;
++
++		for (n = 0; n < sizeof(reserved_mem.name); ++n)
++			if (reserved_mem.name[n] == '\0')
++				break;
++		if (n == sizeof(reserved_mem.name)) {
++			ERROR("unterminated reserved memory name at index %u\n", i);
++			continue;
++		}
+ 
+ 		atf_zone_id = get_mpu_atf_zone_id(&reserved_mem);
+ 		if (atf_zone_id == MPU_REQ_ORIGIN_ZONE_INVALID)
+@@ -100,6 +116,11 @@
+ 		mem_pa = reserved_mem.start;
+ 		mem_sz = reserved_mem.size;
+ 
++		if (!mem_sz || mem_sz > UINT64_MAX - mem_pa) {
++			ERROR("invalid reserved memory range at index %u\n", i);
++			continue;
++		}
++
+ 		rc = sip_atf_mpu_request(mem_pa, mem_sz, atf_zone_id, true, true);
+ 		if (rc) {
+ 			ERROR("failed to config MPU, ATF zone=%u, pa=0x%llx, sz=0x%llx, rc=0x%llx\n",

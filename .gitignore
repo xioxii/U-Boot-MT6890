@@ -52,3 +52,10 @@ u-boot-*/
 mtk-*/
 *.zip
 atf-*/
+
+# Pinned MT6890 ATF vendor snapshot and reviewed source-fix patches.
+!mt6890-atf/source-fixes/*.patch
+!mt6890-atf/src/v1.6/plat/arm/board/common/rotpk/*.bin
+!mt6890-atf/src/v1.6/plat/rockchip/rk3368/drivers/ddr/*.bin
+!mt6890-atf/src/v1.6/plat/rockchip/rk3399/drivers/dp/*.bin
+!mt6890-atf/src/v1.6/tools/cmm/mt6880/*.bin
