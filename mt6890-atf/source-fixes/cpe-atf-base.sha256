@@ -1,0 +1,13 @@
+217b9a9f61374b42afbe2b59b9b9eed6abd1ae3af9ed7d9f0b1b82b41f137d6f  custom/build/project/common.mk
+83b00ad50b32c5e07cfe9b9bc051bfe9703ef0cd01a1346273069368b1e8acdc  custom/build/project/custom/evb6890v1_64_cpe/evb6890v1_64_cpe.mk
+c2609d1d0165fcd4d39efae38b498b5c2556bdb3e753c137bcaaf4793176a198  custom/build/project/mt6890.mk
+cb4c99b198ecb8aa5ec42797692fc99038170d3ad20f54f4e8181488ce9185f7  v1.6/plat/mediatek/common/drivers/emi/mpu_v1.c
+0ed462112d487f544622064256d8be34f862f5699f7686c5d4d2f2b1b95c2dfa  v1.6/plat/mediatek/common/mpu_ctrl/mpu_dispatcher.c
+d0a7836ff823b299067765573f0953a51751a7aed7a4c73301cf741aeb1cae73  v1.6/plat/mediatek/common/mpu_ctrl/mpu_mblock.c
+b24fc19c5966e6c5db918cb0372534f3620754dbaf9abec5f15c4a23ed799b18  v1.6/plat/mediatek/common/mpu_ctrl/mpu_svc_entry.c
+857b70dc685eca78d68e200c35b98bc5b18f23e25a4807aaddd44c17179cbe1e  v1.6/plat/mediatek/mt6890/drivers/emi/mt_mpu.h
+32d04e195751ac59c6d8bbe2cd6653edfc412a62f54baa7348395d78b447b09e  v1.6/plat/mediatek/mt6890/drivers/sec/rng.c
+f799fdfa75825494d224fe08b606145824fb77ab2ce6b7292aa8d8801681ffac  v1.6/plat/mediatek/mt6890/include/plat_mpu_perms.h
+79db04a1689fc4fd1a125db49878fafb671ab301ab8ccf7008516c1892935b5c  v1.6/plat/mediatek/mt6890/include/plat_mpu_zone.h
+5ff643daf15bdb003a126399ad4cdd78dbfc1b6345f2fee32467fa9bc5462126  v1.6/plat/mediatek/mt6890/plat_sip_svc.c
+dfefcb8f63fe1bac8b61ccbaca921ef9c60f4672e5cbb86ac521b794d6437f70  v1.6/plat/mediatek/mt6890/platform.mk

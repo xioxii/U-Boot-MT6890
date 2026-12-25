@@ -1,0 +1,9 @@
+MediaTek MT6890 EVB (Telstra 5G Modem 2 / evb6890v1_64_cpe)
+M:	dotywrt <dotywrt@gmail.com>
+S:	Maintained
+F:	arch/arm/dts/mt6890.dtsi
+F:	arch/arm/dts/mt6890-evb6890v1_64_cpe.dts
+F:	arch/arm/mach-mediatek/mt6890/
+F:	board/mediatek/mt6890/
+F:	configs/mt6890_evb6890v1_64_cpe_defconfig
+F:	include/configs/mt6890.h

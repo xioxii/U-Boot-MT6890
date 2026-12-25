@@ -1,0 +1,7 @@
+#ignore chip/internal folders
+#BEGIN include chip folders,modify by haowei.cheng
+#1.6/plat/mediatek/mt*/
+#1.6/tools/cmm/mt*/
+custom/build/project/internal/
+#ustom/build/project/custom/
+#END include chip folders,modify by haowei.cheng

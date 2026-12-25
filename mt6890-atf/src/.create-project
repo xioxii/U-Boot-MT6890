@@ -1,0 +1,38 @@
+#!/bin/bash
+
+if [ ${#} -ne 1 ]; then
+	echo "Usage: $(basename ${0}) ENVCFG_FILE" >&2
+	exit 1
+fi
+
+. ${1} || exit 1
+
+I="atf"
+
+if [ ${CREATE_PLATFORM} -eq 1 ]; then
+	echo "${I}: platform creation is not supported yet" >&2
+	exit 1
+else
+	# Handle project Makefile
+	PROJECT_DIR_ROOT='custom/build/project'
+	BASE_MK="${PROJECT_DIR_ROOT}/custom/${BASE_PROJECT_NAME}/${BASE_PROJECT_NAME}.mk"
+	[ ${BASE_IS_INTERNAL} -eq 1 ] && BASE_MK="${PROJECT_DIR_ROOT}/internal/${BASE_PROJECT_NAME}.mk"
+
+	TARGET_MK="${PROJECT_DIR_ROOT}/custom/${TARGET_PROJECT_NAME}/${TARGET_PROJECT_NAME}.mk"
+	if [ ${TARGET_IS_INTERNAL} -eq 1 ]; then
+		TARGET_MK="${PROJECT_DIR_ROOT}/internal/${TARGET_PROJECT_NAME}.mk"
+	else
+		# Make sure project repo is ready
+		if [ ! -d "$(dirname ${TARGET_MK})/.git" ]; then
+			echo "ERROR: ${I}: repo for target project is not ready yet: $(dirname ${TARGET_MK})" >&2
+			exit 1
+		fi
+	fi
+
+	mkdir -p $(dirname ${TARGET_MK})
+	CP_CMD="cp -f ${BASE_MK} ${TARGET_MK}"
+	echo "${I}: clone project Makefile: ${CP_CMD}"
+	eval ${CP_CMD} || exit 1
+fi
+
+exit 0

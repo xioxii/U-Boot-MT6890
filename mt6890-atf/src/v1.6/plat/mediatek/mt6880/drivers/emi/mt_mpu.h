@@ -1,0 +1,99 @@
+#ifndef __MT_MPU_H__
+#define __MT_MPU_H__
+
+/* #define DISABLE_EMI_MPU */
+#define ENABLE_EMI_MPU_SW_LOCK	1
+#define ENABLE_EMIDBG		1
+
+#define EMI_DEBUG_BASE     (0x10219000)
+#define EMI_DEBUG_DFTB     (EMI_DEBUG_BASE+0x0E8)
+#define EMI_DEBUG_DBG      (EMI_DEBUG_BASE+0x7FC)
+
+#define INFRA_EMI_DEBUG_CFG_BASE     (0x1020E000)
+#define INFRA_EMI_DEBUG_TOP_DBG_CON0     (INFRA_EMI_DEBUG_CFG_BASE+0x100)
+#define INFRA_EMI_DEBUG_TOP_DBG_CON1     (INFRA_EMI_DEBUG_CFG_BASE+0x104)
+#define INFRA_EMI_DEBUG_TOP_DBG_CON2     (INFRA_EMI_DEBUG_CFG_BASE+0x108)
+#define INFRA_EMI_DEBUG_TOP_DBG_CON3     (INFRA_EMI_DEBUG_CFG_BASE+0x10C)
+
+#define SUB_EMI_DEBUG_BASE     (0x1021D000)
+#define SUB_EMI_DEBUG_DFTB     (SUB_EMI_DEBUG_BASE+0x0E8)
+#define SUB_EMI_DEBUG_DBG      (SUB_EMI_DEBUG_BASE+0x7FC)
+
+#define SUB_INFRA_EMI_DEBUG_CFG_BASE     (0x1021E000)
+#define SUB_INFRA_EMI_DEBUG_TOP_DBG_CON0     (SUB_INFRA_EMI_DEBUG_CFG_BASE+0x100)
+#define SUB_INFRA_EMI_DEBUG_TOP_DBG_CON1     (SUB_INFRA_EMI_DEBUG_CFG_BASE+0x104)
+#define SUB_INFRA_EMI_DEBUG_TOP_DBG_CON2     (SUB_INFRA_EMI_DEBUG_CFG_BASE+0x108)
+#define SUB_INFRA_EMI_DEBUG_TOP_DBG_CON3     (SUB_INFRA_EMI_DEBUG_CFG_BASE+0x10C)
+
+#define CHN0_EMI_DEBUG_BASE     (0x10235000)
+#define CHN0_EMI_DEBUG_DBGA     (CHN0_EMI_DEBUG_BASE+0xA80)
+#define CHN0_EMI_DEBUG_DBGB     (CHN0_EMI_DEBUG_BASE+0xA84)
+#define CHN0_EMI_DEBUG_DBGC     (CHN0_EMI_DEBUG_BASE+0xA88)
+#define CHN0_EMI_DEBUG_DBGD     (CHN0_EMI_DEBUG_BASE+0xA8C)
+
+#define CHN2_EMI_DEBUG_BASE     (0x10245000)
+#define CHN2_EMI_DEBUG_DBGA     (CHN2_EMI_DEBUG_BASE+0xA80)
+#define CHN2_EMI_DEBUG_DBGB     (CHN2_EMI_DEBUG_BASE+0xA84)
+#define CHN2_EMI_DEBUG_DBGC     (CHN2_EMI_DEBUG_BASE+0xA88)
+#define CHN2_EMI_DEBUG_DBGD     (CHN2_EMI_DEBUG_BASE+0xA8C)
+
+#define CHN1_EMI_DEBUG_BASE     (0x10255000)
+#define CHN1_EMI_DEBUG_DBGA     (CHN1_EMI_DEBUG_BASE+0xA80)
+#define CHN1_EMI_DEBUG_DBGB     (CHN1_EMI_DEBUG_BASE+0xA84)
+#define CHN1_EMI_DEBUG_DBGC     (CHN1_EMI_DEBUG_BASE+0xA88)
+#define CHN1_EMI_DEBUG_DBGD     (CHN1_EMI_DEBUG_BASE+0xA8C)
+
+#define CHN3_EMI_DEBUG_BASE     (0x10265000)
+#define CHN3_EMI_DEBUG_DBGA     (CHN3_EMI_DEBUG_BASE+0xA80)
+#define CHN3_EMI_DEBUG_DBGB     (CHN3_EMI_DEBUG_BASE+0xA84)
+#define CHN3_EMI_DEBUG_DBGC     (CHN3_EMI_DEBUG_BASE+0xA88)
+#define CHN3_EMI_DEBUG_DBGD     (CHN3_EMI_DEBUG_BASE+0xA8C)
+
+#define SUB_EMI_MPU_BASE     (0x10225000)
+#define SUB_EMI_MPU_CTRL			(SUB_EMI_MPU_BASE + 0x000)
+#define SUB_EMI_MPU_DBG			(SUB_EMI_MPU_BASE + 0x004)
+#define SUB_EMI_MPU_SA0			(SUB_EMI_MPU_BASE + 0x100)
+#define SUB_EMI_MPU_EA0			(SUB_EMI_MPU_BASE + 0x200)
+#define SUB_EMI_MPU_SA(region)		(SUB_EMI_MPU_SA0 + (region*4))
+#define SUB_EMI_MPU_EA(region)		(SUB_EMI_MPU_EA0 + (region*4))
+#define SUB_EMI_MPU_APC0			(SUB_EMI_MPU_BASE + 0x300)
+#define SUB_EMI_MPU_APC(region, dgroup)	(SUB_EMI_MPU_APC0 + (region*4) + (dgroup*0x100))
+#define SUB_EMI_MPU_CTRL_D0			(SUB_EMI_MPU_BASE + 0x800)
+#define SUB_EMI_MPU_CTRL_D(domain)		(SUB_EMI_MPU_CTRL_D0 + (domain*4))
+#define SUB_EMI_RG_MASK_D0			(SUB_EMI_MPU_BASE + 0x900)
+#define SUB_EMI_RG_MASK_D(domain)		(SUB_EMI_RG_MASK_D0 + (domain*4))
+
+#define EMI_MPU_CTRL			(EMI_MPU_BASE + 0x000)
+#define EMI_MPU_DBG			(EMI_MPU_BASE + 0x004)
+#define EMI_MPU_SA0			(EMI_MPU_BASE + 0x100)
+#define EMI_MPU_EA0			(EMI_MPU_BASE + 0x200)
+#define EMI_MPU_SA(region)		(EMI_MPU_SA0 + (region*4))
+#define EMI_MPU_EA(region)		(EMI_MPU_EA0 + (region*4))
+#define EMI_MPU_APC0			(EMI_MPU_BASE + 0x300)
+#define EMI_MPU_APC(region, dgroup)	(EMI_MPU_APC0 + (region*4) + (dgroup*0x100))
+#define EMI_MPU_CTRL_D0			(EMI_MPU_BASE + 0x800)
+#define EMI_MPU_CTRL_D(domain)		(EMI_MPU_CTRL_D0 + (domain*4))
+#define EMI_RG_MASK_D0			(EMI_MPU_BASE + 0x900)
+#define EMI_RG_MASK_D(domain)		(EMI_RG_MASK_D0 + (domain*4))
+#define EMI_MPU_START			(0x000)
+#define EMI_MPU_END			(0x93C)
+
+/* the SW supports max num of domain and region to 2048 and 256 respectively */
+#define EMI_MPU_DOMAIN_NUM	16
+#define EMI_MPU_REGION_NUM	32
+#define EMI_MPU_ALIGN_BITS	16
+#define DRAM_OFFSET		(0x40000000 >> EMI_MPU_ALIGN_BITS)
+
+struct emi_ret_t {
+	unsigned int ret_cnt;
+	unsigned int ret1;
+	unsigned int ret2;
+	unsigned int ret3;
+};
+
+uint64_t sip_emi_dbg_dump(void);
+uint64_t sip_emi_dbg_msg(struct emi_ret_t *emi_ret);
+
+#include <mpu_v1.h>
+
+#endif /* __MT_MPU_H__ */

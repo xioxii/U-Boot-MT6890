@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+/*
+ * MediaTek MT6890 SoC device tree for the AArch32 U-Boot port.
+ *
+ * Only the hardware blocks required by U-Boot proper are described here.
+ * DRAM, clocks, pinmux and power domains are already initialized by the
+ * MediaTek preloader and ATF before U-Boot starts.
+ */
+
+/ {
+	compatible = "mediatek,mt6890";
+	#address-cells = <2>;
+	#size-cells = <2>;
+
+	clk26m: clock-26m {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <26000000>;
+		clock-output-names = "clk26m";
+		bootph-all;
+	};
+
+	/*
+	 * Verified live clock rates:
+	 *   msdcpll / msdc50_0_sel / source_cg : 383999878 Hz
+	 *   ifrao_msdc0 (hclk)                 : 136500000 Hz
+	 */
+	msdc_source: clock-msdc-source {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <383999878>;
+		clock-output-names = "msdc_source";
+		bootph-all;
+	};
+
+	msdc_hclk: clock-msdc-hclk {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <136500000>;
+		clock-output-names = "msdc_hclk";
+		bootph-all;
+	};
+
+	msdc_source_cg: clock-msdc-source-cg {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <383999878>;
+		clock-output-names = "msdc_source_cg";
+		bootph-all;
+	};
+
+	uart0: serial@11002000 {
+		compatible = "mediatek,mt6873-uart", "mediatek,mt6577-uart";
+		reg = <0 0x11002000 0 0x1000>;
+		clocks = <&clk26m>;
+		clock-names = "baud";
+		clock-frequency = <26000000>;
+		status = "okay";
+		bootph-all;
+	};
+
+	mmc0: mmc@11230000 {
+		compatible = "mediatek,mt6880-mmc";
+		reg = <0 0x11230000 0 0x1000>,
+		      <0 0x11f10000 0 0x1000>;
+		clocks = <&msdc_source>, <&msdc_hclk>, <&msdc_source_cg>;
+		clock-names = "source", "hclk", "source_cg";
+		bus-width = <8>;
+		max-frequency = <200000000>;
+		cap-mmc-highspeed;
+		mmc-hs200-1_8v;
+		mmc-hs400-1_8v;
+		cap-mmc-hw-reset;
+		non-removable;
+		no-sd;
+		no-sdio;
+		hs400-ds-delay = <0x12814>;
+		status = "okay";
+	};
+};

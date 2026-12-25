@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+/*
+ * MediaTek MT6890 Telstra 5G Modem 2 (evb6890v1_64_cpe) U-Boot device tree.
+ */
+
+/dts-v1/;
+
+#include "mt6890.dtsi"
+
+/ {
+	model = "Telstra 5G Modem 2";
+	compatible = "mediatek,evb6890v1_64_cpe", "mediatek,mt6890",
+		     "telstra,meteor2";
+
+	aliases {
+		serial0 = &uart0;
+		mmc0 = &mmc0;
+	};
+
+	chosen {
+		stdout-path = "/serial@11002000:921600n8";
+	};
+
+	/* One 2 GiB DRAM rank at 0x40000000. */
+	memory {
+		device_type = "memory";
+		reg = <0 0x40000000 0 0x80000000>;
+	};
+};
