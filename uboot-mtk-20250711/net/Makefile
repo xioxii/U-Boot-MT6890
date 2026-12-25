@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: GPL-2.0+
+#
+# (C) Copyright 2000-2006
+# Wolfgang Denk, DENX Software Engineering, wd@denx.de.
+
+#ccflags-y += -DDEBUG
+
+ifeq ($(CONFIG_NET),y)
+
+TELNET_GIT_HASH := $(or $(strip $(shell \
+	for try in . .. ../..; do \
+		git -C $(srctree)$$try rev-parse --short=7 HEAD 2>/dev/null && break; \
+	done)),unknown)
+
+TELNET_GIT_DIRTY := $(or $(strip $(shell \
+	for try in . .. ../..; do \
+		if git -C $(srctree)$$try rev-parse --is-inside-work-tree >/dev/null 2>&1; then \
+			test -n "$$(git -C $(srctree)$$try status --porcelain --untracked-files=no 2>/dev/null)" && echo 1 || echo 0; \
+			break; \
+		fi; \
+	done)),0)
+
+obj-$(CONFIG_NET)      += arp.o
+obj-$(CONFIG_CMD_BOOTP) += bootp.o
+obj-$(CONFIG_CMD_CDP)  += cdp.o
+obj-$(CONFIG_CMD_DNS)  += dns.o
+obj-$(CONFIG_CMD_LINK_LOCAL) += link_local.o
+obj-$(CONFIG_IPV6)     += ndisc.o
+obj-$(CONFIG_$(PHASE_)DM_ETH) += net.o
+obj-$(CONFIG_IPV6)     += net6.o
+obj-$(CONFIG_CMD_NFS)  += nfs.o
+obj-$(CONFIG_CMD_PING) += ping.o
+obj-$(CONFIG_CMD_PING6) += ping6.o
+obj-$(CONFIG_CMD_DHCP6) += dhcpv6.o
+obj-$(CONFIG_CMD_PCAP) += pcap.o
+obj-$(CONFIG_CMD_RARP) += rarp.o
+obj-$(CONFIG_CMD_SNTP) += sntp.o
+obj-$(CONFIG_CMD_TFTPBOOT) += tftp.o
+obj-$(CONFIG_$(PHASE_)UDP_FUNCTION_FASTBOOT)  += fastboot_udp.o
+obj-$(CONFIG_$(PHASE_)TCP_FUNCTION_FASTBOOT)  += fastboot_tcp.o
+obj-$(CONFIG_CMD_WOL)  += wol.o
+obj-$(CONFIG_PROT_UDP) += udp.o
+obj-$(CONFIG_PROT_TCP) += tcp.o
+obj-$(CONFIG_WGET) += wget.o
+obj-$(CONFIG_MTK_TCP)  += mtk_tcp.o
+obj-$(CONFIG_MTK_HTTPD)  += mtk_httpd.o
+obj-$(CONFIG_MTK_DHCPD)  += mtk_dhcpd.o
+obj-$(CONFIG_MTK_NET_ABORT)  += net_abort.o
+obj-$(CONFIG_MTK_DNSD)  += mtk_dnsd.o
+obj-$(CONFIG_MTK_TELNETD)  += mtk_telnetd.o
+CFLAGS_mtk_telnetd.o += -DTELNET_GIT_HASH=\"$(TELNET_GIT_HASH)\"
+CFLAGS_mtk_telnetd.o += -DTELNET_GIT_DIRTY=$(TELNET_GIT_DIRTY)
+
+# Disable this warning as it is triggered by:
+# sprintf(buf, index ? "foo%d" : "foo", index)
+# and this is intentional usage.
+CFLAGS_eth_common.o += -Wno-format-extra-args
+
+endif
+
+ifeq ($(filter y,$(CONFIG_NET) $(CONFIG_NET_LWIP)),y)
+obj-$(CONFIG_DM_DSA)   += dsa-uclass.o
+obj-$(CONFIG_$(PHASE_)DM_ETH) += eth-uclass.o
+obj-$(CONFIG_$(PHASE_)BOOTDEV_ETH) += eth_bootdev.o
+obj-$(CONFIG_DM_MDIO)  += mdio-uclass.o
+obj-$(CONFIG_DM_MDIO_MUX) += mdio-mux-uclass.o
+obj-$(CONFIG_$(PHASE_)DM_ETH) += eth_common.o
+obj-y += net-common.o
+endif
+
+obj-$(CONFIG_NET_LWIP) += lwip/
