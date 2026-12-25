@@ -38,6 +38,18 @@ config TARGET_MT7629
 	  including DDR3, crypto engine, 3x3 11n/ac Wi-Fi, Gigabit Ethernet,
 	  switch, USB3.0, PCIe, UART, SPI, I2C and PWM.
 
+config TARGET_MT6890
+	bool "MediaTek MT6890 SoC"
+	select CPU_V7A
+	select MMC_SUPPORTS_TUNING
+	select ARM_SMCCC
+	help
+	  The MediaTek MT6890 is an ARMv8-A SoC booted in AArch32 mode by the
+	  MediaTek preloader and ATF, with an octa-core Cortex-A55 CPU cluster,
+	  integrated 5G modem, eMMC, UART and shared DRAM. U-Boot runs as the
+	  AArch32 LK replacement payload loaded at 0x44000000 and hands the
+	  64-bit Linux kernel over through the MediaTek BL31 SMC interface.
+
 config TARGET_MT7981
 	bool "MediaTek MT7981 SoC"
 	select ARM64
@@ -126,6 +138,7 @@ config SYS_BOARD
 	default "mt7622" if TARGET_MT7622
 	default "mt7623" if TARGET_MT7623
 	default "mt7629" if TARGET_MT7629
+	default "mt6890" if TARGET_MT6890
 	default "mt7981" if TARGET_MT7981
 	default "mt7986" if TARGET_MT7986
 	default "mt7987" if TARGET_MT7987
@@ -144,6 +157,7 @@ config SYS_CONFIG_NAME
 	default "mt7622" if TARGET_MT7622
 	default "mt7623" if TARGET_MT7623
 	default "mt7629" if TARGET_MT7629
+	default "mt6890" if TARGET_MT6890
 	default "mt7981" if TARGET_MT7981
 	default "mt7986" if TARGET_MT7986
 	default "mt7987" if TARGET_MT7987
@@ -158,7 +172,7 @@ config MTK_BROM_HEADER_INFO
 	string
 	default "media=nor" if TARGET_MT8518 || TARGET_MT8512
 	default "media=emmc" if TARGET_MT8516 || TARGET_MT8365 || TARGET_MT8183
-	default "lk=1" if TARGET_MT7623
+	default "lk=1" if TARGET_MT7623 || TARGET_MT6890
 
 config MTK_TZ_MOVABLE
 	select ARCH_MISC_INIT
