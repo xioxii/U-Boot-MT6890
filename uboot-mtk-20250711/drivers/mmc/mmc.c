@@ -2103,6 +2103,10 @@ static int mmc_select_hs400(struct mmc *mmc)
 	if (err)
 		return err;
 
+	err = mmc_execute_hs400_tuning(mmc);
+	if (err)
+		return err;
+
 	return 0;
 }
 #else

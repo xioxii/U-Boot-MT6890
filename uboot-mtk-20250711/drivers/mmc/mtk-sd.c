@@ -12,6 +12,7 @@
 #include <errno.h>
 #include <malloc.h>
 #include <mapmem.h>
+#include <memalign.h>
 #include <stdbool.h>
 #include <asm/gpio.h>
 #include <dm/device_compat.h>
@@ -96,6 +97,8 @@
 #define SDC_RX_ENHANCE_EN		BIT(20)
 
 /* PATCH_BIT0 */
+#define MSDC_CKGEN_MSDC_DLY_SEL_M	0x7c00
+#define MSDC_CKGEN_MSDC_DLY_SEL_S	10
 #define MSDC_INT_DAT_LATCH_CK_SEL_M	0x380
 #define MSDC_INT_DAT_LATCH_CK_SEL_S	7
 
@@ -107,6 +110,7 @@
 #define MSDC_PB2_CRCSTSENSEL_M		0xe0000000
 #define MSDC_PB2_CRCSTSENSEL_S		29
 #define MSDC_PB2_CFGCRCSTS		BIT(28)
+#define MSDC_PB2_SUPPORT_64G		BIT(1)
 #define MSDC_PB2_RESPSTSENSEL_M		0x70000
 #define MSDC_PB2_RESPSTSENSEL_S		16
 #define MSDC_PB2_CFGRESP		BIT(15)
@@ -193,8 +197,30 @@
 #define MSDC_PAD_TUNE1_DAT7RDDLY_M	0x1f
 #define MSDC_PAD_TUNE1_DAT7RDDLY_S	0
 
+/* PAD_DS_TUNE */
+#define MSDC_PAD_DS_TUNE_DLY_SEL	BIT(0)
+#define MSDC_PAD_DS_TUNE_DLY2_SEL	BIT(1)
+#define MSDC_PAD_DS_TUNE_DLY1_M		0x7c
+#define MSDC_PAD_DS_TUNE_DLY1_S		2
+#define MSDC_PAD_DS_TUNE_DLY2_M		0xf80
+#define MSDC_PAD_DS_TUNE_DLY2_S		7
+#define MSDC_PAD_DS_TUNE_DLY3_M		0x1f000
+#define MSDC_PAD_DS_TUNE_DLY3_S		12
+
+/* EMMC50_PAD_DS_TUNE */
+#define EMMC50_PAD_DS_TUNE_DLY_SEL	BIT(16)
+#define EMMC50_PAD_DS_TUNE_DLY2_SEL	BIT(15)
+#define EMMC50_PAD_DS_TUNE_DLY1_M	0x7c00
+#define EMMC50_PAD_DS_TUNE_DLY1_S	10
+#define EMMC50_PAD_DS_TUNE_DLY3_M	0x1f
+#define EMMC50_PAD_DS_TUNE_DLY3_S	0
+
 /* EMMC50_CFG0 */
 #define EMMC50_CFG_CFCSTS_SEL		BIT(4)
+
+/* EMMC50_CFG3 */
+#define EMMC50_CFG3_OUTS_WR_M		0x1f
+#define EMMC50_CFG3_OUTS_WR_S		0
 
 /* SDC_FIFO_CFG */
 #define SDC_FIFO_CFG_WRVALIDSEL		BIT(24)
@@ -306,7 +332,9 @@ struct mtk_sd_regs {
 	u32 pad_cmd_tune;
 	u32 reserved7[30];
 	u32 emmc50_cfg0;
-	u32 reserved8[7];
+	u32 reserved8[5];
+	u32 emmc50_cfg3;
+	u32 reserved9;
 	u32 sdc_fifo_cfg;
 };
 
@@ -334,6 +362,8 @@ struct msdc_compatible {
 	bool busy_check;
 	bool stop_clk_fix;
 	bool enhance_rx;
+	bool support_64g;
+	bool hs400_tune;
 	bool builtin_pad_ctrl;
 	bool default_pad_dly;
 	bool use_internal_cd;
@@ -354,6 +384,8 @@ struct msdc_tune_para {
 	u32 iocon;
 	u32 pad_tune;
 	u32 pad_cmd_tune;
+	u32 emmc_top_control;
+	u32 emmc_top_cmd;
 };
 
 struct msdc_host {
@@ -381,6 +413,7 @@ struct msdc_host {
 
 	/* tuning options */
 	u32 hs400_ds_delay;
+	u32 hs400_ds_dly3;
 	u32 hs200_cmd_int_delay;
 	u32 hs200_write_int_delay;
 	u32 latch_ck;
@@ -864,6 +897,10 @@ static void msdc_set_mclk(struct udevice *dev,
 	u32 div;
 	u32 sclk;
 	u32 reg;
+	void __iomem *tune_reg = &host->base->pad_tune;
+
+	if (host->dev_comp->pad_tune0)
+		tune_reg = &host->base->pad_tune0;
 
 	if (!hz) {
 		host->mclk = 0;
@@ -955,12 +992,26 @@ static void msdc_set_mclk(struct udevice *dev,
 	 */
 	if (host->sclk <= 52000000) {
 		writel(host->def_tune_para.iocon, &host->base->msdc_iocon);
-		writel(host->def_tune_para.pad_tune,
-		       &host->base->pad_tune);
+		if (host->top_base) {
+			writel(host->def_tune_para.emmc_top_control,
+			       &host->top_base->emmc_top_control);
+			writel(host->def_tune_para.emmc_top_cmd,
+			       &host->top_base->emmc_top_cmd);
+		} else {
+			writel(host->def_tune_para.pad_tune, tune_reg);
+		}
 	} else {
 		writel(host->saved_tune_para.iocon, &host->base->msdc_iocon);
-		writel(host->saved_tune_para.pad_tune,
-		       &host->base->pad_tune);
+		writel(host->saved_tune_para.pad_cmd_tune,
+		       &host->base->pad_cmd_tune);
+		if (host->top_base) {
+			writel(host->saved_tune_para.emmc_top_control,
+			       &host->top_base->emmc_top_control);
+			writel(host->saved_tune_para.emmc_top_cmd,
+			       &host->top_base->emmc_top_cmd);
+		} else {
+			writel(host->saved_tune_para.pad_tune, tune_reg);
+		}
 	}
 
 	dev_dbg(dev, "sclk: %d, timing: %d\n", host->sclk, timing);
@@ -1020,6 +1071,37 @@ static int msdc_ops_get_wp(struct udevice *dev)
 #else
 	return 0;
 #endif
+}
+
+static void msdc_prepare_hs400_tuning(struct msdc_host *host)
+{
+	host->hs400_mode = true;
+
+	if (host->top_base) {
+		if (host->hs400_ds_dly3)
+			clrsetbits_le32(&host->top_base->emmc50_pad_ds_tune,
+					EMMC50_PAD_DS_TUNE_DLY3_M,
+					host->hs400_ds_dly3 <<
+					EMMC50_PAD_DS_TUNE_DLY3_S);
+		if (host->hs400_ds_delay)
+			writel(host->hs400_ds_delay,
+			       &host->top_base->emmc50_pad_ds_tune);
+	} else {
+		if (host->hs400_ds_dly3)
+			clrsetbits_le32(&host->base->pad_ds_tune,
+					MSDC_PAD_DS_TUNE_DLY3_M,
+					host->hs400_ds_dly3 <<
+					MSDC_PAD_DS_TUNE_DLY3_S);
+		if (host->hs400_ds_delay)
+			writel(host->hs400_ds_delay,
+			       &host->base->pad_ds_tune);
+	}
+
+	/* hs400 mode must set it to 0 */
+	clrbits_le32(&host->base->patch_bit2, MSDC_PB2_CFGCRCSTS);
+	/* to improve read performance, set outstanding to 2 */
+	clrsetbits_le32(&host->base->emmc50_cfg3, EMMC50_CFG3_OUTS_WR_M,
+			2 << EMMC50_CFG3_OUTS_WR_S);
 }
 
 #if CONFIG_IS_ENABLED(MMC_SUPPORTS_TUNING)
@@ -1366,6 +1448,10 @@ static int msdc_tune_together(struct udevice *dev, u32 opcode)
 	u8 final_delay, final_maxlen;
 	int i, ret;
 
+	clrsetbits_le32(&host->base->patch_bit0, MSDC_INT_DAT_LATCH_CK_SEL_M,
+			host->latch_ck << MSDC_INT_DAT_LATCH_CK_SEL_S);
+
+	clrbits_le32(&host->base->msdc_iocon, MSDC_IOCON_RSPL);
 	clrbits_le32(&host->base->msdc_iocon, MSDC_IOCON_DSPL);
 	clrbits_le32(&host->base->msdc_iocon, MSDC_IOCON_W_DSPL);
 
@@ -1382,6 +1468,7 @@ static int msdc_tune_together(struct udevice *dev, u32 opcode)
 	    (final_rise_delay.start == 0 && final_rise_delay.maxlen >= 4))
 		goto skip_fall;
 
+	setbits_le32(&host->base->msdc_iocon, MSDC_IOCON_RSPL);
 	setbits_le32(&host->base->msdc_iocon, MSDC_IOCON_DSPL);
 	setbits_le32(&host->base->msdc_iocon, MSDC_IOCON_W_DSPL);
 
@@ -1398,10 +1485,12 @@ static int msdc_tune_together(struct udevice *dev, u32 opcode)
 skip_fall:
 	final_maxlen = max(final_rise_delay.maxlen, final_fall_delay.maxlen);
 	if (final_maxlen == final_rise_delay.maxlen) {
+		clrbits_le32(&host->base->msdc_iocon, MSDC_IOCON_RSPL);
 		clrbits_le32(&host->base->msdc_iocon, MSDC_IOCON_DSPL);
 		clrbits_le32(&host->base->msdc_iocon, MSDC_IOCON_W_DSPL);
 		final_delay = final_rise_delay.final_phase;
 	} else {
+		setbits_le32(&host->base->msdc_iocon, MSDC_IOCON_RSPL);
 		setbits_le32(&host->base->msdc_iocon, MSDC_IOCON_DSPL);
 		setbits_le32(&host->base->msdc_iocon, MSDC_IOCON_W_DSPL);
 		final_delay = final_fall_delay.final_phase;
@@ -1414,12 +1503,83 @@ skip_fall:
 	return final_delay == 0xff ? -EIO : 0;
 }
 
+static int msdc_execute_hs400_tuning(struct udevice *dev)
+{
+	struct msdc_plat *plat = dev_get_plat(dev);
+	struct msdc_host *host = dev_get_priv(dev);
+	struct mmc *mmc = &plat->mmc;
+	struct msdc_delay_phase dly1_delay;
+	ALLOC_CACHE_ALIGN_BUFFER(u8, ext_csd, MMC_MAX_BLOCK_LEN);
+	u32 val, result_dly1 = 0;
+	int i, ret;
+
+	if (host->top_base) {
+		setbits_le32(&host->top_base->emmc50_pad_ds_tune,
+			     EMMC50_PAD_DS_TUNE_DLY_SEL);
+		clrbits_le32(&host->top_base->emmc50_pad_ds_tune,
+			     EMMC50_PAD_DS_TUNE_DLY2_SEL);
+	} else {
+		setbits_le32(&host->base->pad_ds_tune,
+			     MSDC_PAD_DS_TUNE_DLY_SEL);
+		clrbits_le32(&host->base->pad_ds_tune,
+			     MSDC_PAD_DS_TUNE_DLY2_SEL);
+	}
+
+	for (i = 0; i < PAD_DELAY_MAX; i++) {
+		if (host->top_base)
+			clrsetbits_le32(&host->top_base->emmc50_pad_ds_tune,
+					EMMC50_PAD_DS_TUNE_DLY1_M,
+					i << EMMC50_PAD_DS_TUNE_DLY1_S);
+		else
+			clrsetbits_le32(&host->base->pad_ds_tune,
+					MSDC_PAD_DS_TUNE_DLY1_M,
+					i << MSDC_PAD_DS_TUNE_DLY1_S);
+
+		ret = mmc_send_ext_csd(mmc, ext_csd);
+		if (!ret)
+			result_dly1 |= BIT(i);
+	}
+
+	dly1_delay = get_best_delay(dev, host, result_dly1);
+	if (dly1_delay.maxlen == 0) {
+		dev_err(dev, "Failed to get DLY1 delay!\n");
+		return -EIO;
+	}
+
+	if (host->top_base)
+		clrsetbits_le32(&host->top_base->emmc50_pad_ds_tune,
+				EMMC50_PAD_DS_TUNE_DLY1_M,
+				dly1_delay.final_phase <<
+				EMMC50_PAD_DS_TUNE_DLY1_S);
+	else
+		clrsetbits_le32(&host->base->pad_ds_tune,
+				MSDC_PAD_DS_TUNE_DLY1_M,
+				dly1_delay.final_phase <<
+				MSDC_PAD_DS_TUNE_DLY1_S);
+
+	if (host->top_base)
+		val = readl(&host->top_base->emmc50_pad_ds_tune);
+	else
+		val = readl(&host->base->pad_ds_tune);
+
+	dev_info(dev, "Final PAD_DS_TUNE: 0x%x\n", val);
+
+	return 0;
+}
+
 static int msdc_execute_tuning(struct udevice *dev, uint opcode)
 {
 	struct msdc_plat *plat = dev_get_plat(dev);
 	struct msdc_host *host = dev_get_priv(dev);
 	struct mmc *mmc = &plat->mmc;
+	void __iomem *tune_reg = &host->base->pad_tune;
 	int ret = 0;
+
+	if (host->dev_comp->pad_tune0)
+		tune_reg = &host->base->pad_tune0;
+
+	if (mmc->hs400_tuning)
+		msdc_prepare_hs400_tuning(host);
 
 	if (host->dev_comp->data_tune && host->dev_comp->async_fifo) {
 		ret = msdc_tune_together(dev, opcode);
@@ -1428,22 +1588,15 @@ static int msdc_execute_tuning(struct udevice *dev, uint opcode)
 			return ret;
 		}
 
-		if (mmc->selected_mode == MMC_HS_400) {
+		if (mmc->hs400_tuning) {
 			clrbits_le32(&host->base->msdc_iocon,
 				     MSDC_IOCON_DSPL | MSDC_IOCON_W_DSPL);
-			clrsetbits_le32(&host->base->pad_tune,
-					MSDC_PAD_TUNE_DATRRDLY_M, 0);
-
-			writel(host->hs400_ds_delay, &host->base->pad_ds_tune);
-			/* for hs400 mode it must be set to 0 */
-			clrbits_le32(&host->base->patch_bit2,
-				     MSDC_PB2_CFGCRCSTS);
-			host->hs400_mode = true;
+			msdc_set_data_delay(host, 0);
 		}
 		goto tune_done;
 	}
 
-	if (mmc->selected_mode == MMC_HS_400)
+	if (mmc->hs400_tuning && host->dev_comp->hs400_tune)
 		ret = hs400_tune_response(dev, opcode);
 	else
 		ret = msdc_tune_response(dev, opcode);
@@ -1452,7 +1605,7 @@ static int msdc_execute_tuning(struct udevice *dev, uint opcode)
 		return ret;
 	}
 
-	if (mmc->selected_mode != MMC_HS_400) {
+	if (!mmc->hs400_tuning) {
 		ret = msdc_tune_data(dev, opcode);
 		if (ret == -EIO) {
 			dev_err(dev, "Tune data fail!\n");
@@ -1462,12 +1615,27 @@ static int msdc_execute_tuning(struct udevice *dev, uint opcode)
 
 tune_done:
 	host->saved_tune_para.iocon = readl(&host->base->msdc_iocon);
-	host->saved_tune_para.pad_tune = readl(&host->base->pad_tune);
+	host->saved_tune_para.pad_tune = readl(tune_reg);
 	host->saved_tune_para.pad_cmd_tune = readl(&host->base->pad_cmd_tune);
+	if (host->top_base) {
+		host->saved_tune_para.emmc_top_control =
+			readl(&host->top_base->emmc_top_control);
+		host->saved_tune_para.emmc_top_cmd =
+			readl(&host->top_base->emmc_top_cmd);
+	}
 
 	return ret;
 }
 #endif
+
+static int msdc_hs400_prepare_ddr(struct udevice *dev)
+{
+	struct msdc_host *host = dev_get_priv(dev);
+
+	msdc_prepare_hs400_tuning(host);
+
+	return 0;
+}
 
 static void msdc_init_hw(struct msdc_host *host)
 {
@@ -1521,6 +1689,8 @@ static void msdc_init_hw(struct msdc_host *host)
 		clrbits_le32(&host->base->msdc_iocon, MSDC_IOCON_RSPL);
 
 	writel(0x403c0046, &host->base->patch_bit0);
+	clrsetbits_le32(&host->base->patch_bit0, MSDC_CKGEN_MSDC_DLY_SEL_M,
+			1 << MSDC_CKGEN_MSDC_DLY_SEL_S);
 	writel(0xffff4089, &host->base->patch_bit1);
 
 	if (host->dev_comp->stop_clk_fix) {
@@ -1567,6 +1737,9 @@ static void msdc_init_hw(struct msdc_host *host)
 			clrbits_le32(&host->base->patch_bit2,
 				     MSDC_PB2_CFGCRCSTS);
 	}
+
+	if (host->dev_comp->support_64g)
+		setbits_le32(&host->base->patch_bit2, MSDC_PB2_SUPPORT_64G);
 
 	if (host->dev_comp->data_tune) {
 		if (host->top_base) {
@@ -1643,7 +1816,20 @@ static void msdc_init_hw(struct msdc_host *host)
 			3 << SDC_CFG_DTOC_S);
 
 	host->def_tune_para.iocon = readl(&host->base->msdc_iocon);
-	host->def_tune_para.pad_tune = readl(&host->base->pad_tune);
+	host->saved_tune_para.iocon = readl(&host->base->msdc_iocon);
+	if (host->top_base) {
+		host->def_tune_para.emmc_top_control =
+			readl(&host->top_base->emmc_top_control);
+		host->def_tune_para.emmc_top_cmd =
+			readl(&host->top_base->emmc_top_cmd);
+		host->saved_tune_para.emmc_top_control =
+			readl(&host->top_base->emmc_top_control);
+		host->saved_tune_para.emmc_top_cmd =
+			readl(&host->top_base->emmc_top_cmd);
+	} else {
+		host->def_tune_para.pad_tune = readl(tune_reg);
+		host->saved_tune_para.pad_tune = readl(tune_reg);
+	}
 }
 
 static void msdc_ungate_clock(struct msdc_host *host)
@@ -1748,6 +1934,8 @@ static int msdc_of_to_plat(struct udevice *dev)
 #endif
 
 	host->hs400_ds_delay = dev_read_u32_default(dev, "hs400-ds-delay", 0);
+	host->hs400_ds_dly3 =
+		dev_read_u32_default(dev, "mediatek,hs400-ds-dly3", 0);
 	if (dev_read_u32(dev, "mediatek,hs200-cmd-int-delay",
 			 &host->hs200_cmd_int_delay))
 		host->hs200_cmd_int_delay =
@@ -1797,7 +1985,9 @@ static const struct dm_mmc_ops msdc_ops = {
 	.get_wp = msdc_ops_get_wp,
 #if CONFIG_IS_ENABLED(MMC_SUPPORTS_TUNING)
 	.execute_tuning = msdc_execute_tuning,
+	.execute_hs400_tuning = msdc_execute_hs400_tuning,
 #endif
+	.hs400_prepare_ddr = msdc_hs400_prepare_ddr,
 	.wait_dat0 = msdc_ops_wait_dat0,
 };
 
@@ -1906,10 +2096,12 @@ static const struct msdc_compatible mt6880_compat = {
 	.clk_div_bits = 12,
 	.pad_tune0 = true,
 	.async_fifo = true,
+	.async_fifo_crcsts = true,
 	.data_tune = true,
 	.busy_check = true,
 	.stop_clk_fix = true,
 	.enhance_rx = true,
+	.support_64g = true,
 };
 
 static const struct udevice_id msdc_ids[] = {

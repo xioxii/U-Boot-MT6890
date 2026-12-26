@@ -178,6 +178,21 @@ int mmc_hs400_prepare_ddr(struct mmc *mmc)
 	return dm_mmc_hs400_prepare_ddr(mmc->dev);
 }
 
+static int dm_mmc_execute_hs400_tuning(struct udevice *dev)
+{
+	struct dm_mmc_ops *ops = mmc_get_ops(dev);
+
+	if (ops->execute_hs400_tuning)
+		return ops->execute_hs400_tuning(dev);
+
+	return 0;
+}
+
+int mmc_execute_hs400_tuning(struct mmc *mmc)
+{
+	return dm_mmc_execute_hs400_tuning(mmc->dev);
+}
+
 static int dm_mmc_host_power_cycle(struct udevice *dev)
 {
 	struct dm_mmc_ops *ops = mmc_get_ops(dev);

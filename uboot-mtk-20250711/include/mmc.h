@@ -572,6 +572,16 @@ struct dm_mmc_ops {
 	 * @return 0 if success, -ve on error
 	 */
 	int (*hs400_prepare_ddr)(struct udevice *dev);
+
+	/**
+	 * execute_hs400_tuning() - tune HS400 data strobe delay
+	 *
+	 * Called after the card and host have switched to HS400 timing.
+	 *
+	 * @dev:	Device to start tuning
+	 * @return 0 if OK, -ve on error
+	 */
+	int (*execute_hs400_tuning)(struct udevice *dev);
 };
 
 #define mmc_get_ops(dev)        ((struct dm_mmc_ops *)(dev)->driver->ops)
@@ -589,6 +599,7 @@ int mmc_deferred_probe(struct mmc *mmc);
 int mmc_reinit(struct mmc *mmc);
 int mmc_get_b_max(struct mmc *mmc, void *dst, lbaint_t blkcnt);
 int mmc_hs400_prepare_ddr(struct mmc *mmc);
+int mmc_execute_hs400_tuning(struct mmc *mmc);
 int mmc_send_stop_transmission(struct mmc *mmc, bool write);
 
 #else
@@ -605,6 +616,11 @@ struct mmc_ops {
 };
 
 static inline int mmc_hs400_prepare_ddr(struct mmc *mmc)
+{
+	return 0;
+}
+
+static inline int mmc_execute_hs400_tuning(struct mmc *mmc)
 {
 	return 0;
 }
